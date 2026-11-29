@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+resultado_escaneo*.txt
+resultado_escaneo*.json
+.DS_Store
