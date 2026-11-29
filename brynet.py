@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# Copyright (c) 2026 oqidi3
+# Brynet is free software: you can redistribute it and/or modify it under
+# the terms of the GNU General Public License as published by the Free
+# Software Foundation, version 3. See LICENSE.
 """
 Brynet 2.0.0 — Escáner de dispositivos en una red local con Nmap.
 

@@ -10,6 +10,20 @@ sus puertos y servicios abiertos. Guarda los resultados en TXT y/o JSON.
 
 Creado por oqidi3.
 
+## Metas
+
+- Que cualquiera pueda ver qué dispositivos hay en su propia red
+  local, rápido y sin complicaciones.
+- Resultados claros y guardados en TXT o JSON, listos para revisar
+  o usar en otros scripts.
+- Ser seguro por defecto: solo redes privadas, sin sorpresas.
+
+## No es para esto
+
+- No es una herramienta para escanear redes ajenas sin permiso.
+- No es un escáner de vulnerabilidades ni una herramienta de ataque.
+- No busca identificar personas, solo dispositivos en tu red.
+
 ## Que hace
 
 - Descubre dispositivos activos en tu red local con Nmap (-sn).
