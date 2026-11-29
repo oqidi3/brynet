@@ -131,6 +131,11 @@ privadas por defecto por esta razon.
 - Version 2.0.0.
 - Hecho con Python y Nmap.
 
+## Contribuir
+
+¿Quieres ayudar? Lee [CONTRIBUTING.md](CONTRIBUTING.md) y el
+[código de conducta](CODE_OF_CONDUCT.md).
+
 ## Licencia
 
 Licencia GPL-3.0. Vease el archivo LICENSE.
