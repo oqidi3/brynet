@@ -107,6 +107,25 @@ Total de dispositivos encontrados: 3
 El JSON guardado incluye tool, version, target, scanned_at,
 total_hosts y hosts.
 
+## Preguntas frecuentes
+
+- **No aparece un dispositivo que sé que está conectado.**
+  Brynet usa descubrimiento con Nmap (-sn). Si el dispositivo no
+  responde al ping ni al ARP, Nmap no lo lista. Prueba escanear
+  su IP directamente (`python3 brynet.py 192.168.1.5`) o con
+  `--ports 22,80,443` para detectar servicios.
+
+- **Sale el error "no se encontró el programa 'nmap'".**
+  Falta instalar Nmap en el sistema. En Debian/Ubuntu:
+  `sudo apt update && sudo apt install nmap`. En macOS:
+  `brew install nmap`. En Windows: descarga el instalador desde
+  nmap.org y añade Nmap al PATH.
+
+- **¿Cuándo uso --force?**
+  Solo cuando el objetivo es tu red y tienes autorización, pero
+  no es una red privada (por ejemplo, una IP pública tuya).
+  Brynet solo acepta redes privadas por defecto por seguridad.
+
 ## Estructura del proyecto
 
 ```
