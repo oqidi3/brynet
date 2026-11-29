@@ -77,14 +77,6 @@ def improved_banner():
     print(colored(banner, "cyan"))
 
 
-def bussy_banner():
-    """Banner antiguo, se conserva por compatibilidad."""
-    banner = """
-    B   U   S   S   Y
-    """
-    print(colored(banner, "red"))
-
-
 # ---------------------------------------------------------------------------
 # Validación del objetivo
 # ---------------------------------------------------------------------------
