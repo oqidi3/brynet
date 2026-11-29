@@ -185,6 +185,57 @@ def is_private_target(target):
     return ipaddress.ip_address(target).is_private
 
 
+def validate_ports(ports):
+    """Valida el valor de --ports y lo devuelve normalizado.
+
+    Acepta números de puerto separados por comas y rangos con guion:
+    ``22,80,443`` o ``1-100`` o ``22,80-90,443``.
+    Cada puerto debe estar entre 1 y 65535.
+    Lanza ValueError con un mensaje claro si no es válido.
+    """
+    if ports is None:
+        return None
+    ports = str(ports).strip()
+    if not ports:
+        raise ValueError(
+            "El valor de --ports está vacío. Usa puertos como "
+            "'22,80,443' o rangos como '1-100'."
+        )
+    for part in ports.split(","):
+        part = part.strip()
+        if not part:
+            raise ValueError(
+                f"Puertos no válidos: '{ports}'. Revisa que no haya "
+                "comas vacías. Ejemplo: '22,80,443'."
+            )
+        if "-" in part:
+            start_s, end_s = part.split("-", 1)
+            start_s, end_s = start_s.strip(), end_s.strip()
+            if not start_s.isdigit() or not end_s.isdigit():
+                raise ValueError(
+                    f"Puertos no válidos: '{ports}'. Los rangos usan "
+                    "números, por ejemplo '1-100'."
+                )
+            start, end = int(start_s), int(end_s)
+            if not 1 <= start <= 65535 or not 1 <= end <= 65535:
+                raise ValueError(
+                    f"Puertos no válidos: '{ports}'. Los puertos van "
+                    "de 1 a 65535."
+                )
+            if end < start:
+                raise ValueError(
+                    f"Puertos no válidos: '{ports}'. En el rango "
+                    f"'{part}' el final es menor que el inicio."
+                )
+        elif not part.isdigit() or not 1 <= int(part) <= 65535:
+            raise ValueError(
+                f"Puertos no válidos: '{ports}'. Usa números de "
+                "1 a 65535 separados por comas, por ejemplo "
+                "'22,80,443'."
+            )
+    return ports
+
+
 # ---------------------------------------------------------------------------
 # Dependencias
 # ---------------------------------------------------------------------------
@@ -539,6 +590,13 @@ def main(argv=None):
     # 1. Validar el objetivo antes de hacer nada más.
     try:
         target = validate_target(target)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    # 1b. Validar --ports antes de escanear.
+    try:
+        args.ports = validate_ports(args.ports)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
