@@ -93,8 +93,8 @@ python3 brynet.py --version
 ******************************
 * Dispositivo #1 *
 Nombre:        router.local
-Direccion Ip:  192.168.1.1
-Direccion MAC: AA:BB:CC:DD:EE:FF
+Dirección IP:  192.168.1.1
+Dirección MAC: AA:BB:CC:DD:EE:FF
 Estado:        up
 
 * Protocolos *
