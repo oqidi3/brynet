@@ -113,9 +113,14 @@ total_hosts y hosts.
 brynet/
 ├── brynet.py         # Escaner (punto de entrada)
 ├── README.md         # Este archivo
+├── CONTRIBUTING.md   # Como contribuir
+├── CODE_OF_CONDUCT.md # Codigo de conducta
 ├── requirements.txt  # Dependencias de Python
 ├── LICENSE           # Licencia GPL-3.0
-└── .gitignore        # Archivos que no se suben al repo
+├── .gitignore        # Archivos que no se suben al repo
+└── .github/
+    ├── ISSUE_TEMPLATE.md        # Plantilla para issues
+    └── PULL_REQUEST_TEMPLATE.md # Plantilla para PRs
 ```
 
 ## Uso legal y etico
