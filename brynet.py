@@ -252,7 +252,6 @@ def scan_network(target, ports=None):
     for host in scanner.all_hosts():
         info = scanner[host]
         hostname = info.hostname() or ""
-        addresses = info.get("addresses", {}) if isinstance(info, dict) else {}
         # python-nmap devuelve un objeto con .hostname()/.state() y
         # acceso dict para 'addresses' y protocolos.
         try:
