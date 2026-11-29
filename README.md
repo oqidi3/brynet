@@ -3,9 +3,9 @@
 ![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0-green)
 
-Brynet es un escaner de dispositivos en una red local que usa Nmap.
+Brynet es un escáner de dispositivos en una red local que usa Nmap.
 Le das una IP, una red CIDR o un rango, y te muestra los dispositivos
-activos con su hostname, IP, direccion MAC, estado y, si quieres,
+activos con su hostname, IP, dirección MAC, estado y, si quieres,
 sus puertos y servicios abiertos. Guarda los resultados en TXT y/o JSON.
 
 Creado por oqidi3.
@@ -23,25 +23,25 @@ Creado por oqidi3.
 - Por defecto solo permite redes privadas. Para otro objetivo hay
   que usar --force a conciencia.
 
-## Caracteristicas
+## Características
 
 - Banner ASCII de Brynet.
-- Interfaz por linea de comandos con argparse (--ports, --format,
+- Interfaz por línea de comandos con argparse (--ports, --format,
   --output, --force, --no-color, --quiet, --version).
 - Compatible con el uso original: si no le pasas objetivo, te lo
   pide por teclado.
 - Salida en TXT, JSON o ambas.
 - Nombres de archivo con fecha y hora:
   resultado_escaneo_YYYYMMDD_HHMMSS.txt / .json
-- Colores opcionales con termcolor (si no esta instalado, funciona
+- Colores opcionales con termcolor (si no está instalado, funciona
   en texto plano).
-- Manejo limpio de errores y de Ctrl+C (codigo de salida 130).
+- Manejo limpio de errores y de Ctrl+C (código de salida 130).
 
 ## Requisitos
 
 - Python 3.9 o superior.
 - Nmap instalado en el sistema.
-- Las librerias de requirements.txt (python-nmap y termcolor).
+- Las librerías de requirements.txt (python-nmap y termcolor).
 
 ## Instalacion
 
@@ -51,13 +51,13 @@ cd brynet
 pip install -r requirements.txt
 ```
 
-Instala Nmap segun tu sistema:
+Instala Nmap según tu sistema:
 
 ```
 Debian / Ubuntu: sudo apt update && sudo apt install nmap
 macOS (con Homebrew): brew install nmap
-Windows: descarga el instalador desde la pagina oficial de Nmap
-y anade Nmap al PATH.
+Windows: descarga el instalador desde la página oficial de Nmap
+y añade Nmap al PATH.
 ```
 
 ## Uso
@@ -84,8 +84,8 @@ python3 brynet.py --version
   resultado_escaneo_YYYYMMDD_HHMMSS.
 - --force: permitir objetivos que no son redes privadas.
 - --no-color: desactivar colores.
-- --quiet: salida minima, sin banner ni animacion.
-- --version: muestra la version (2.0.0).
+- --quiet: salida mínima, sin banner ni animación.
+- --version: muestra la versión (2.0.0).
 
 ## Ejemplo de salida
 
@@ -111,10 +111,10 @@ total_hosts y hosts.
 
 ```
 brynet/
-├── brynet.py         # Escaner (punto de entrada)
+├── brynet.py         # Escáner (punto de entrada)
 ├── README.md         # Este archivo
-├── CONTRIBUTING.md   # Como contribuir
-├── CODE_OF_CONDUCT.md # Codigo de conducta
+├── CONTRIBUTING.md   # Cómo contribuir
+├── CODE_OF_CONDUCT.md # Código de conducta
 ├── requirements.txt  # Dependencias de Python
 ├── LICENSE           # Licencia GPL-3.0
 ├── .gitignore        # Archivos que no se suben al repo
@@ -123,17 +123,17 @@ brynet/
     └── PULL_REQUEST_TEMPLATE.md # Plantilla para PRs
 ```
 
-## Uso legal y etico
+## Uso legal y ético
 
-Escanea unicamente redes que te pertenecen o para las que tienes
-autorizacion expresa. Escanear redes ajenas sin permiso puede ser
+Escanea únicamente redes que te pertenecen o para las que tienes
+autorización expresa. Escanear redes ajenas sin permiso puede ser
 ilegal y puede meterte en problemas. Brynet solo acepta redes
 privadas por defecto por esta razon.
 
 ## Creditos
 
 - Creado por oqidi3.
-- Version 2.0.0.
+- Versión 2.0.0.
 - Hecho con Python y Nmap.
 
 ## Contribuir
@@ -143,4 +143,4 @@ privadas por defecto por esta razon.
 
 ## Licencia
 
-Licencia GPL-3.0. Vease el archivo LICENSE.
+Licencia GPL-3.0. Véase el archivo LICENSE.
