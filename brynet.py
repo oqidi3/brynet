@@ -359,10 +359,7 @@ def _resolve_output_path(output, fmt):
     Si se da, usa su stem y cambia la extensión al formato.
     """
     if output:
-        path = Path(output)
-        if path.suffix.lower() in (".txt", ".json"):
-            return path.with_suffix(f".{fmt}")
-        return path.with_suffix(f".{fmt}")
+        return Path(output).with_suffix(f".{fmt}")
     return Path(_default_output_name(fmt))
 
 
