@@ -315,7 +315,7 @@ def print_hosts(hosts):
         print(colored(SEPARATOR, "green"))
         print(colored(f"* Dispositivo #{i + 1} *", "green"))
         print(colored(f"Nombre:        {host.get('hostname') or ''}", "yellow"))
-        print(colored(f"Dirección Ip:  {host.get('ip', '')}", "yellow"))
+        print(colored(f"Dirección IP:  {host.get('ip', '')}", "yellow"))
         mac = host.get("mac")
         print(colored(
             f"Dirección MAC: {mac if mac else 'No disponible'}", "yellow"
@@ -383,7 +383,7 @@ def save_txt(hosts, target, output_path):
     for i, host in enumerate(hosts):
         lines.append(f"Dispositivo #{i + 1}")
         lines.append(f"Nombre: {host.get('hostname') or ''}")
-        lines.append(f"Dirección Ip: {host.get('ip', '')}")
+        lines.append(f"Dirección IP: {host.get('ip', '')}")
         lines.append(
             f"Dirección MAC: {host.get('mac') or 'No disponible'}"
         )
@@ -525,7 +525,7 @@ def main(argv=None):
     target = args.target
     if target is None:
         try:
-            target = input("Ingrese el Rango Ip: ").strip()
+            target = input("Ingrese el rango IP: ").strip()
         except KeyboardInterrupt:
             print("\nEscaneo cancelado por el usuario.", file=sys.stderr)
             return 130
@@ -566,7 +566,7 @@ def main(argv=None):
     if not args.quiet:
         print(
             f"\nBuscando dispositivos presentes en la red "
-            f"del rango Ip indicado: {target}"
+            f"del rango IP indicado: {target}"
         )
         loading_simulation()
 
