@@ -1,5 +1,17 @@
 # Historial de cambios (Changelog)
 
+## 2.1.0 — 2026-12-23
+
+- Escaneo de puertos en paralelo: con --ports, cada equipo activo
+  se escanea con un máximo de trabajadores simultáneos
+  (--workers, 8 por defecto) y arranques escalonados (--delay,
+  0.05 s), para terminar más rápido sin saturar la red.
+- Caché local de resultados por equipo (~/.brynet_cache.json)
+  con vigencia configurable (--cache-ttl, 60 minutos por
+  defecto): repetir un escaneo reutiliza lo guardado.
+  --no-cache fuerza un escaneo nuevo y --cache-file cambia la
+  ruta de la caché.
+
 ## 2.0.0 — 2026-11-28
 
 - Descubrimiento de hosts con Nmap (-sn) y detección de servicios

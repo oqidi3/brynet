@@ -15,6 +15,14 @@ Creado por oqidi3.
 - Descubre dispositivos activos en tu red local con Nmap (-sn).
 - Muestra por cada dispositivo: nombre, IP, MAC, estado y protocolos/puertos.
 - Si le pasas --ports, detecta servicios en esos puertos (-sV).
+- Con --ports escanea los equipos activos en paralelo, con un
+  límite de trabajadores (--workers, 8 por defecto) y una pausa
+  entre arranques (--delay), para no saturar la red.
+- Guarda los resultados por equipo en una caché local
+  (~/.brynet_cache.json) con vigencia de 60 minutos
+  (--cache-ttl): si repites el escaneo dentro de ese tiempo,
+  reutiliza lo guardado en vez de reescanear. --no-cache fuerza
+  un escaneo nuevo.
 - Guarda todos los hosts encontrados, incluso los que no tienen
   puertos abiertos (esto corrige un bug del script original, que
   solo guardaba hosts dentro del bucle de puertos).
@@ -27,7 +35,8 @@ Creado por oqidi3.
 
 - Banner ASCII de Brynet.
 - Interfaz por línea de comandos con argparse (--ports, --format,
-  --output, --force, --no-color, --quiet, --version).
+  --output, --workers, --delay, --no-cache, --cache-ttl,
+  --cache-file, --force, --no-color, --quiet, --version).
 - Compatible con el uso original: si no le pasas objetivo, te lo
   pide por teclado.
 - Salida en TXT, JSON o ambas.
@@ -82,10 +91,15 @@ python3 brynet.py --version
 - --format: txt, json o both. Por defecto: txt.
 - --output: ruta base del archivo de salida. Sin ella:
   resultado_escaneo_YYYYMMDD_HHMMSS.
+- --workers: máximo de equipos escaneados en paralelo (8).
+- --delay: pausa en segundos entre arranques de escaneo (0.05).
+- --no-cache: no reutilizar resultados guardados.
+- --cache-ttl: minutos de vigencia de la caché (60).
+- --cache-file: ruta del archivo de caché.
 - --force: permitir objetivos que no son redes privadas.
 - --no-color: desactivar colores.
 - --quiet: salida mínima, sin banner ni animación.
-- --version: muestra la versión (2.0.0).
+- --version: muestra la versión (2.1.0).
 
 ## Ejemplo de salida
 
@@ -152,7 +166,7 @@ privadas por defecto por esta razon.
 ## Creditos
 
 - Creado por oqidi3.
-- Versión 2.0.0.
+- Versión 2.1.0.
 - Hecho con Python y Nmap.
 
 ## Contribuir

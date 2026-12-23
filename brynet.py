@@ -5,7 +5,7 @@
 # the terms of the GNU General Public License as published by the Free
 # Software Foundation, version 3. See LICENSE.
 """
-Brynet 2.0.0 — Escáner de dispositivos en una red local con Nmap.
+Brynet 2.1.0 — Escáner de dispositivos en una red local con Nmap.
 
 Creado por oqidi3.
 
@@ -14,6 +14,15 @@ Qué hace:
     dispositivos activos, con su hostname, IP, MAC, estado y, si se
     piden, sus puertos y servicios abiertos. Guarda los resultados
     en TXT y/o JSON.
+
+    Cuando se piden puertos, cada equipo activo se escanea en
+    paralelo con un límite de trabajadores (--workers) y una pequeña
+    pausa entre arranques (--delay), para terminar más rápido sin
+    saturar la red. Los resultados por equipo se guardan en una
+    caché local con vigencia (--cache-ttl minutos): si vuelves a
+    escanear lo mismo dentro de ese tiempo, Brynet reutiliza el
+    resultado guardado en vez de reescanear. Usa --no-cache para
+    forzar un escaneo nuevo.
 
 Nota ética y legal:
     Escanea ÚNICAMENTE redes que te pertenecen o para las que tienes
@@ -33,11 +42,13 @@ import ipaddress
 import json
 import shutil
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 TOOL_NAME = "BRYNET"
 SEPARATOR = "******************************"
 
@@ -275,67 +286,249 @@ def check_dependencies():
 
 
 # ---------------------------------------------------------------------------
+# Caché de resultados
+# ---------------------------------------------------------------------------
+#
+# Idea: si acabas de escanear un equipo, no tiene caso volver a
+# escanearlo a los pocos minutos. Cada resultado por equipo se
+# guarda en un JSON local con su hora; mientras no pase la
+# vigencia (--cache-ttl), se reutiliza. La llave incluye los
+# puertos pedidos, porque escanear 22,80 no es lo mismo que
+# escanear 443.
+
+DEFAULT_CACHE_FILE = Path.home() / ".brynet_cache.json"
+DEFAULT_CACHE_TTL = 3600  # segundos (60 minutos)
+_cache_lock = threading.Lock()
+
+
+def _cache_key(ip, ports):
+    return f"{ip}|{ports or ''}"
+
+
+def load_cache(cache_file=None):
+    """Lee la caché del disco. Si no existe o está dañada, devuelve {}."""
+    path = Path(cache_file) if cache_file else DEFAULT_CACHE_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_cache(cache, cache_file=None):
+    """Guarda la caché en disco de forma atómica (temporal + renombrar)."""
+    path = Path(cache_file) if cache_file else DEFAULT_CACHE_FILE
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        tmp.write_text(
+            json.dumps(cache, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        tmp.replace(path)
+    except OSError:
+        # La caché es una ayuda, no un requisito: si no se puede
+        # escribir, el escaneo sigue sin ella.
+        pass
+
+
+def get_cached_host(cache, ip, ports, ttl=DEFAULT_CACHE_TTL, now=None):
+    """Devuelve el host guardado si sigue vigente; si no, None."""
+    entry = cache.get(_cache_key(ip, ports))
+    if not entry:
+        return None
+    now = time.time() if now is None else now
+    if now - entry.get("cached_at", 0) > ttl:
+        return None
+    return entry.get("host")
+
+
+def store_cached_host(cache, host, ports, now=None):
+    """Guarda (o actualiza) el resultado de un host en la caché."""
+    now = time.time() if now is None else now
+    with _cache_lock:
+        cache[_cache_key(host["ip"], ports)] = {
+            "cached_at": now,
+            "host": host,
+        }
+
+
+def prune_cache(cache, ttl=DEFAULT_CACHE_TTL, now=None):
+    """Quita de la caché las entradas vencidas."""
+    now = time.time() if now is None else now
+    vencidas = [
+        key for key, entry in cache.items()
+        if now - entry.get("cached_at", 0) > ttl
+    ]
+    for key in vencidas:
+        del cache[key]
+    return cache
+
+
+# ---------------------------------------------------------------------------
 # Escaneo
 # ---------------------------------------------------------------------------
 
-def scan_network(target, ports=None):
+def _host_from_scanner(scanner, host):
+    """Convierte un host de python-nmap al dict que usa Brynet."""
+    info = scanner[host]
+    hostname = info.hostname() or ""
+    # python-nmap devuelve un objeto con .hostname()/.state() y
+    # acceso dict para 'addresses' y protocolos.
+    try:
+        mac_raw = info["addresses"].get("mac")
+    except Exception:
+        mac_raw = None
+    mac = mac_raw.upper() if mac_raw else None
+
+    protocols = {}
+    for proto in info.all_protocols():
+        ports_list = []
+        for port in sorted(info[proto].keys()):
+            entry = info[proto][port]
+            ports_list.append(
+                {
+                    "port": int(port),
+                    "state": entry.get("state", ""),
+                    "service": entry.get("name", ""),
+                }
+            )
+        protocols[proto] = ports_list
+
+    return {
+        "hostname": hostname,
+        "ip": host,
+        "mac": mac,
+        "state": info.state(),
+        "protocols": protocols,
+    }
+
+
+def _nmap_scan(target, arguments):
+    """Corre Nmap sobre un objetivo y devuelve la lista de hosts."""
+    import nmap
+
+    scanner = nmap.PortScanner()
+    scanner.scan(target, arguments=arguments)
+    return [_host_from_scanner(scanner, h) for h in scanner.all_hosts()]
+
+
+def scan_host(ip, ports=None):
+    """Escanea un solo equipo. Devuelve su dict o None si no responde."""
+    arguments = f"-sV -p {ports}" if ports else "-sn"
+    hosts = _nmap_scan(ip, arguments)
+    return hosts[0] if hosts else None
+
+
+def _ip_sort_key(host):
+    try:
+        return int(ipaddress.ip_address(host["ip"]))
+    except ValueError:
+        return 0
+
+
+def scan_network(
+    target,
+    ports=None,
+    workers=8,
+    delay=0.05,
+    use_cache=True,
+    cache_ttl=DEFAULT_CACHE_TTL,
+    cache_file=None,
+    verbose=False,
+):
     """Escanea la red con Nmap y devuelve una lista de hosts.
 
     Cada host es un dict con:
         hostname, ip, mac, state,
         protocols: {proto: [{port, state, service}, ...]}
 
-    Sin --ports usa solo descubrimiento de hosts (-sn).
-    Con --ports usa detección de servicios (-sV -p <ports>).
-    No usa variables globales.
+    Sin --ports usa solo descubrimiento de hosts (-sn), en una
+    sola pasada de Nmap.
+
+    Con --ports primero descubre qué equipos están activos y
+    luego escanea los puertos de cada uno en paralelo, con un
+    máximo de `workers` escaneos a la vez y una pausa de `delay`
+    segundos entre arranques, para no saturar la red. Los
+    resultados por equipo se reutilizan desde la caché local
+    mientras sigan vigentes (cache_ttl segundos), salvo que
+    use_cache sea False.
     """
-    import nmap
+    # Objetivo de una sola IP: escaneo directo, como antes.
+    es_ip_unica = "/" not in target and "-" not in target
+    if not ports or es_ip_unica:
+        arguments = f"-sV -p {ports}" if ports else "-sn"
+        return _nmap_scan(target, arguments)
 
-    scanner = nmap.PortScanner()
-    if ports:
-        arguments = f"-sV -p {ports}"
-    else:
-        arguments = "-sn"
+    # 1. Descubrimiento: ¿qué equipos están activos?
+    activos = _nmap_scan(target, "-sn")
+    if not activos:
+        return []
 
-    scanner.scan(target, arguments=arguments)
+    cache = load_cache(cache_file) if use_cache else {}
+    if use_cache:
+        prune_cache(cache, ttl=cache_ttl)
 
-    hosts = []
-    for host in scanner.all_hosts():
-        info = scanner[host]
-        hostname = info.hostname() or ""
-        # python-nmap devuelve un objeto con .hostname()/.state() y
-        # acceso dict para 'addresses' y protocolos.
-        try:
-            mac_raw = info["addresses"].get("mac")
-        except Exception:
-            mac_raw = None
-        mac = mac_raw.upper() if mac_raw else None
+    resultados = {}
+    pendientes = []
+    desde_cache = 0
+    for host in activos:
+        guardado = (
+            get_cached_host(cache, host["ip"], ports, ttl=cache_ttl)
+            if use_cache
+            else None
+        )
+        if guardado is not None:
+            # La MAC/hostname del descubrimiento son los más
+            # recientes; los puertos vienen de la caché.
+            combinado = dict(guardado)
+            combinado["hostname"] = host["hostname"] or guardado.get("hostname", "")
+            combinado["mac"] = host["mac"] or guardado.get("mac")
+            combinado["state"] = host["state"]
+            resultados[host["ip"]] = combinado
+            desde_cache += 1
+        else:
+            pendientes.append(host)
 
-        protocols = {}
-        for proto in info.all_protocols():
-            ports_list = []
-            for port in sorted(info[proto].keys()):
-                entry = info[proto][port]
-                ports_list.append(
-                    {
-                        "port": int(port),
-                        "state": entry.get("state", ""),
-                        "service": entry.get("name", ""),
-                    }
-                )
-            protocols[proto] = ports_list
+    # 2. Escaneo de puertos en paralelo, con límite.
+    if pendientes:
+        workers = max(1, min(workers, len(pendientes)))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futuros = {}
+            for host in pendientes:
+                futuros[pool.submit(scan_host, host["ip"], ports)] = host
+                if delay > 0:
+                    # Arranques escalonados: no todos los escaneos
+                    # pegan a la red en el mismo instante.
+                    time.sleep(delay)
+            for futuro in as_completed(futuros):
+                base = futuros[futuro]
+                try:
+                    escaneado = futuro.result()
+                except Exception:
+                    escaneado = None
+                if escaneado is None:
+                    # Si el escaneo de puertos falla, al menos se
+                    # reporta el equipo como activo.
+                    escaneado = base
+                else:
+                    escaneado["hostname"] = (
+                        escaneado["hostname"] or base["hostname"]
+                    )
+                    escaneado["mac"] = escaneado["mac"] or base["mac"]
+                resultados[base["ip"]] = escaneado
+                if use_cache:
+                    store_cached_host(cache, escaneado, ports)
 
-        hosts.append(
-            {
-                "hostname": hostname,
-                "ip": host,
-                "mac": mac,
-                "state": info.state(),
-                "protocols": protocols,
-            }
+    if use_cache:
+        save_cache(cache, cache_file)
+
+    if verbose and desde_cache:
+        print(
+            f"({desde_cache} equipo(s) desde caché, "
+            f"{len(pendientes)} escaneado(s) de nuevo)"
         )
 
-    return hosts
+    return sorted(resultados.values(), key=_ip_sort_key)
 
 
 def loading_simulation():
@@ -536,6 +729,34 @@ def build_parser():
         help="Ruta base del archivo de salida (sin ella se usa resultado_escaneo_YYYYMMDD_HHMMSS)",
     )
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=8,
+        help="Máximo de equipos escaneados en paralelo al pedir puertos (por defecto: 8)",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=0.05,
+        help="Pausa en segundos entre el arranque de cada escaneo, para no saturar la red (por defecto: 0.05)",
+    )
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="No reutilizar resultados guardados; escanear todo de nuevo",
+    )
+    parser.add_argument(
+        "--cache-ttl",
+        type=int,
+        default=60,
+        help="Minutos que un resultado guardado sigue vigente en caché (por defecto: 60)",
+    )
+    parser.add_argument(
+        "--cache-file",
+        default=None,
+        help="Ruta del archivo de caché (por defecto: ~/.brynet_cache.json)",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Permitir objetivos que no son redes privadas (bajo tu responsabilidad)",
@@ -630,7 +851,16 @@ def main(argv=None):
 
     # 4. Escaneo.
     try:
-        hosts = scan_network(target, ports=args.ports)
+        hosts = scan_network(
+            target,
+            ports=args.ports,
+            workers=max(1, args.workers),
+            delay=max(0.0, args.delay),
+            use_cache=not args.no_cache,
+            cache_ttl=max(0, args.cache_ttl) * 60,
+            cache_file=args.cache_file,
+            verbose=not args.quiet,
+        )
     except KeyboardInterrupt:
         print("\nEscaneo cancelado por el usuario.", file=sys.stderr)
         return 130
